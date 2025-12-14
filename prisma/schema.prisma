@@ -1,0 +1,43 @@
+// prisma/schema.prisma
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL") // 从环境变量读取连接字符串
+}
+
+// 任务状态枚举
+enum TaskStatus {
+  PENDING           // 任务已创建
+  GENERATING        // AI正在生成代码
+  QUEUED            // 已发送到Kafka队列
+  RUNNING           // 执行器正在运行测试
+  COMPLETED         // 测试成功完成
+  FAILED            // 测试失败 (用例执行失败)
+  FAILED_GENERATION // AI生成失败
+  FAILED_EXECUTION  // 执行器系统错误 (如Docker失败)
+}
+
+// 任务表
+model Task {
+  taskId             String     @id @db.VarChar(100) // 任务的唯一ID (来自 generateUniqueId)
+  className          String     @db.VarChar(255) // 目标 Java 类名
+  status             TaskStatus
+  submittedAt        DateTime   @default(now())
+  updatedAt          DateTime   @updatedAt
+  
+  // RAG/生成阶段的元数据
+  generationTimeMs   Int?
+  
+  // 执行阶段的元数据
+  taskDirectory      String?    @db.VarChar(255) // 本地沙盒路径
+  totalTests         Int?
+  passed             Int?
+  failed             Int?
+  
+  // 详细的日志和报告，使用 PostgreSQL 的 JSONB 类型
+  executionReport    Json?
+}
